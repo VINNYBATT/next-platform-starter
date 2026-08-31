@@ -8,6 +8,7 @@ import { Input, Label, Select, FieldHint } from '@/components/ui/Input';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { ConfidenceBadge, DataQualityBadge, DemoDataBadge } from '@/components/ui/DomainBadges';
 import { NoPlayCallout } from '@/components/rg/ResponsibleGamblingBanner';
+import { AnalysisSequence } from '@/components/planner/AnalysisSequence';
 import { Badge } from '@/components/ui/Badge';
 import { formatPercent } from '@/lib/utils';
 import type { EvaluatedPath } from '@/types/domain';
@@ -118,9 +119,11 @@ export default function PlayPlannerPage() {
           </Card>
 
           <div>
-            {error && <ErrorState title="Could not build a plan" description={error} />}
+            <AnalysisSequence active={loading} />
 
-            {!result && !error && (
+            {!loading && error && <ErrorState title="Could not build a plan" description={error} />}
+
+            {!loading && !result && !error && (
               <EmptyState
                 title="No plan analyzed yet"
                 description="Fill in your bankroll and limits, then run the analysis. The system may return a NO PLAY recommendation — that is a valid, successful outcome."

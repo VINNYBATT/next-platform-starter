@@ -5,6 +5,7 @@ import { BottomNav } from '@/components/nav/BottomNav';
 import { TopBar } from '@/components/nav/TopBar';
 import { ResponsibleGamblingBanner } from '@/components/rg/ResponsibleGamblingBanner';
 import { ToastProvider } from '@/components/ui/Toast';
+import { PageTransition } from '@/components/motion/PageTransition';
 
 export const metadata: Metadata = {
   title: 'OtherSideBet — See the game from the other side',
@@ -29,7 +30,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Sidebar />
             <div className="flex min-h-screen flex-1 flex-col">
               <TopBar />
-              <main className="flex-1 pb-20 md:pb-0">{children}</main>
+              <main className="flex-1 pb-20 md:pb-0">
+                <PageTransition>{children}</PageTransition>
+              </main>
               <ResponsibleGamblingBanner />
             </div>
           </div>

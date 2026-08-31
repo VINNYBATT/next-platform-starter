@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageBody, PageHeader } from '@/components/ui/PageHeader';
 import { Card, CardDescription, CardTitle } from '@/components/ui/Card';
 import { DemoDataBadge } from '@/components/ui/DomainBadges';
+import { StaggerList } from '@/components/motion/StaggerList';
 import { getCasinoDataProvider } from '@/providers/registry';
 
 export default async function StrategyLabIndexPage() {
@@ -17,7 +18,7 @@ export default async function StrategyLabIndexPage() {
         description="Normal spins, stake levels, and feature/bonus buys — with theoretical, observed and estimated RTP always kept separate."
       />
       <PageBody>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((game) => (
             <Link key={game.gameId} href={`/strategy-lab/${game.gameId}`}>
               <Card className="h-full transition-colors hover:border-accent/50">
@@ -31,7 +32,7 @@ export default async function StrategyLabIndexPage() {
               </Card>
             </Link>
           ))}
-        </div>
+        </StaggerList>
       </PageBody>
     </div>
   );

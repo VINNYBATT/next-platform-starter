@@ -4,6 +4,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Ca
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfidenceBadge, DemoDataBadge, EdgeBadge, NoEdgeBadge } from '@/components/ui/DomainBadges';
+import { AnimatedList } from '@/components/motion/AnimatedList';
+import { OtherSideVisual } from '@/components/three/OtherSideVisual';
 import { runCasinoScanner } from '@/services/scanner.service';
 import { formatPercent } from '@/lib/utils';
 
@@ -25,6 +27,8 @@ export default async function DashboardPage() {
         }
       />
       <PageBody>
+        <OtherSideVisual className="mb-6 h-40 sm:h-56" />
+
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard label="Active plan" value="None" hint="Start one in Play Planner" />
           <StatCard label="Bankroll" value="—" hint="Set in Play Planner or Risk Guard" />
@@ -48,9 +52,9 @@ export default async function DashboardPage() {
             {top.length === 0 ? (
               <EmptyState title="No games scanned yet" description="No casino data source is configured." />
             ) : (
-              <ul className="space-y-3">
+              <AnimatedList className="space-y-3">
                 {top.map((entry) => (
-                  <li key={entry.game.gameId} className="flex items-center justify-between gap-3 text-sm">
+                  <div key={entry.game.gameId} className="flex items-center justify-between gap-3 text-sm">
                     <div>
                       <Link href={`/casino/${entry.game.gameId}`} className="font-medium text-ink hover:text-accent">
                         {entry.game.gameName}
@@ -61,9 +65,9 @@ export default async function DashboardPage() {
                       {entry.edgeClassification === 'POSITIVE_EDGE' ? <EdgeBadge /> : <NoEdgeBadge />}
                       <ConfidenceBadge level={entry.confidence} />
                     </div>
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </AnimatedList>
             )}
           </Card>
 
@@ -77,16 +81,16 @@ export default async function DashboardPage() {
             {noEdge.length === 0 ? (
               <EmptyState title="Nothing to flag" description="All scanned games currently show a positive edge classification." />
             ) : (
-              <ul className="space-y-2 text-sm">
+              <AnimatedList className="space-y-2 text-sm">
                 {noEdge.slice(0, 5).map((entry) => (
-                  <li key={entry.game.gameId} className="flex items-center justify-between text-ink-muted">
+                  <div key={entry.game.gameId} className="flex items-center justify-between text-ink-muted">
                     <span>{entry.game.gameName}</span>
                     <span className="tabular-nums text-xs">
                       House edge {formatPercent(entry.houseEdge)}
                     </span>
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </AnimatedList>
             )}
           </Card>
         </div>

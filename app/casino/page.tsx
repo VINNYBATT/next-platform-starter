@@ -4,6 +4,7 @@ import { Table, Thead, Th, Td } from '@/components/ui/Table';
 import { ConfidenceBadge, DataQualityBadge, DemoDataBadge, EdgeBadge, NoEdgeBadge } from '@/components/ui/DomainBadges';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { NoPlayCallout } from '@/components/rg/ResponsibleGamblingBanner';
+import { AnimatedRow } from '@/components/motion/AnimatedRow';
 import { runCasinoScanner } from '@/services/scanner.service';
 import { formatPercent } from '@/lib/utils';
 
@@ -44,8 +45,8 @@ export default async function CasinoScannerPage() {
               </tr>
             </Thead>
             <tbody>
-              {scan.entries.map((entry) => (
-                <tr key={entry.game.gameId}>
+              {scan.entries.map((entry, index) => (
+                <AnimatedRow key={entry.game.gameId} index={index}>
                   <Td>
                     <Link href={`/casino/${entry.game.gameId}`} className="font-medium text-ink hover:text-accent">
                       {entry.game.gameName}
@@ -62,7 +63,7 @@ export default async function CasinoScannerPage() {
                     <DataQualityBadge quality={entry.game.dataQuality} />
                   </Td>
                   <Td>{entry.edgeClassification === 'POSITIVE_EDGE' ? <EdgeBadge /> : <NoEdgeBadge />}</Td>
-                </tr>
+                </AnimatedRow>
               ))}
             </tbody>
           </Table>

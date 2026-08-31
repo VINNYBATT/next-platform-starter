@@ -1,4 +1,8 @@
+'use client';
+
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 export function Progress({
   value,
@@ -10,6 +14,7 @@ export function Progress({
   className?: string;
 }) {
   const clamped = Math.max(0, Math.min(100, value));
+  const reducedMotion = usePrefersReducedMotion();
   const toneClass = {
     accent: 'bg-accent',
     edge: 'bg-edge',
@@ -25,7 +30,12 @@ export function Progress({
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <div className={cn('h-full rounded-full transition-all', toneClass)} style={{ width: `${clamped}%` }} />
+      <motion.div
+        className={cn('h-full rounded-full', toneClass)}
+        initial={false}
+        animate={{ width: `${clamped}%` }}
+        transition={{ duration: reducedMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+      />
     </div>
   );
 }

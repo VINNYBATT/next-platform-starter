@@ -1,11 +1,23 @@
+'use client';
+
 import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes } from 'react';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+// Motion redefines a handful of DOM event handlers (onDrag, onAnimationStart,
+// etc.) for its own gesture/animation system — omit those from the native
+// button props so the two don't collide on type.
+type NativeButtonProps = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration'
+>;
+
+export interface ButtonProps extends NativeButtonProps {
   variant?: Variant;
   size?: Size;
 }
@@ -23,13 +35,20 @@ const SIZE_CLASSES: Record<Size, string> = {
   lg: 'text-base px-5 py-3 rounded-lg',
 };
 
+// Motion supplies the primary UI motion system: a quick tap-scale gives
+// every button real touch feedback on mobile, skipped under
+// prefers-reduced-motion rather than just shortened.
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { className, variant = 'primary', size = 'md', ...props },
   ref,
 ) {
+  const reducedMotion = usePrefersReducedMotion();
+
   return (
-    <button
+    <motion.button
       ref={ref}
+      whileTap={reducedMotion || props.disabled ? undefined : { scale: 0.97 }}
+      transition={{ duration: 0.1 }}
       className={cn(
         'inline-flex items-center justify-center gap-2 font-medium transition-colors',
         'disabled:opacity-50 disabled:cursor-not-allowed',
