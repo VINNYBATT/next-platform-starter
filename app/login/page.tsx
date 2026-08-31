@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PageBody, PageHeader } from '@/components/ui/PageHeader';
-import { Card } from '@/components/ui/Card';
+import { AuthShell } from '@/components/auth/AuthShell';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/Input';
 import { ErrorState } from '@/components/ui/EmptyState';
@@ -38,29 +37,26 @@ export default function LoginPage() {
   }
 
   return (
-    <div>
-      <PageHeader eyebrow="Account" title="Log in" />
-      <PageBody>
-        <Card className="mx-auto max-w-sm">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            </div>
-            {error && <ErrorState title="Login failed" description={error} />}
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Signing in…' : 'Sign in'}
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-xs text-ink-muted">
-            No account? <Link href="/register" className="text-accent">Register</Link>
-          </p>
-        </Card>
-      </PageBody>
-    </div>
+    <AuthShell>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-accent">Account</p>
+      <h1 className="mb-6 text-xl font-bold text-ink">Log in</h1>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="password">Password</Label>
+          <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        {error && <ErrorState title="Login failed" description={error} />}
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+      <p className="mt-4 text-center text-xs text-ink-muted">
+        No account? <Link href="/register" className="text-accent">Register</Link>
+      </p>
+    </AuthShell>
   );
 }
