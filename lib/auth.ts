@@ -16,17 +16,33 @@ import { SignJWT, jwtVerify } from 'jose';
 
 export const AUTH_SESSION_COOKIE_NAME = process.env.AUTH_SESSION_COOKIE_NAME || 'osb_session';
 
-const rawSecret =
-  process.env.AUTH_SECRET ||
-  (process.env.NODE_ENV !== 'production' ? 'dev-only-insecure-secret-do-not-deploy' : undefined);
-
-if (!rawSecret) {
-  // Fail loudly rather than silently signing tokens with an empty secret.
-  throw new Error('AUTH_SECRET is not configured. Set it in your environment before starting.');
-}
-
-const secretKey = new TextEncoder().encode(rawSecret);
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+let cachedSecretKey: Uint8Array | null = null;
+
+/**
+ * Resolved lazily (on first actual sign/verify), not at module load. A
+ * module-level throw here would abort the whole Next.js build the moment
+ * any route importing this file gets its page data collected — including
+ * routes that never run during the build itself — which took down builds
+ * that otherwise have nothing to do with a missing secret. Failing loudly
+ * only once a token is actually about to be signed/verified keeps the same
+ * "never sign with an empty secret" guarantee without that blast radius.
+ */
+function getSecretKey(): Uint8Array {
+  if (cachedSecretKey) return cachedSecretKey;
+
+  const rawSecret =
+    process.env.AUTH_SECRET ||
+    (process.env.NODE_ENV !== 'production' ? 'dev-only-insecure-secret-do-not-deploy' : undefined);
+
+  if (!rawSecret) {
+    throw new Error('AUTH_SECRET is not configured. Set it in your environment before starting.');
+  }
+
+  cachedSecretKey = new TextEncoder().encode(rawSecret);
+  return cachedSecretKey;
+}
 
 export type SessionRole = 'USER' | 'ADMIN';
 
@@ -41,12 +57,12 @@ export async function createSessionToken(payload: SessionPayload): Promise<strin
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(secretKey);
+    .sign(getSecretKey());
 }
 
 export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secretKey);
+    const { payload } = await jwtVerify(token, getSecretKey());
     if (
       typeof payload.userId === 'string' &&
       typeof payload.email === 'string' &&
