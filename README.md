@@ -1,43 +1,70 @@
-# Next.js on Netlify Platform Starter
+# OtherSideBet
 
-[Live Demo](https://nextjs-platform-starter.netlify.app/)
+**See the game from the other side.**
+_Know their edge. Protect yours._
 
-A modern starter based on Next.js 16 (App Router), Tailwind, and [Netlify Core Primitives](https://docs.netlify.com/core/overview/#develop) (Edge Functions, Image CDN, Blob Store).
+OtherSideBet is a casino intelligence and bankroll risk-analytics platform. It helps people
+understand RTP and house edge, compare games and strategies, simulate outcomes, and protect
+their bankroll — and it is built to say **NO PLAY — insufficient mathematical edge** whenever
+that is the honest answer.
 
-In this site, Netlify Core Primitives are used both implictly for running Next.js features (e.g. Route Handlers, image optimization via `next/image`, and more) and also explicitly by the user code.
+> Betting is not investing. No strategy can guarantee profit. OtherSideBet never claims
+> certainty and never fabricates an edge — see [ARCHITECTURE.md](./ARCHITECTURE.md) for how
+> that principle is enforced in code, and what is real vs. scaffolded in this build.
 
-Implicit usage means you're using any Next.js functionality and everything "just works" when deployed - all the plumbing is done for you. Explicit usage is framework-agnostic and typically provides more features than what Next.js exposes.
+## Stack
 
-## Deploying to Netlify
+Next.js (App Router) · React · TypeScript · Tailwind CSS v4 · PostgreSQL + Prisma · Zod ·
+Vitest. Architected web-first but web+mobile from day one — see
+[§ Mobile / Capacitor readiness](./ARCHITECTURE.md#mobile--capacitor-readiness).
 
-Click the button below to deploy this template to your Netlify account.
+## Getting started
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/netlify-templates/next-platform-starter)
-
-## Developing Locally
-
-1. Clone this repository, then run `npm install` in its root directory.
-
-2. For the starter to have full functionality locally (e.g. edge functions, blob store), please ensure you have an up-to-date version of Netlify CLI. Run:
-
-```
-npm install netlify-cli@latest -g
-```
-
-3. Link your local repository to the deployed Netlify site. This will ensure you're using the same runtime version for both local development and your deployed site.
-
-```
-netlify link
+```bash
+npm install
+cp .env.example .env.local   # fill in AUTH_SECRET at minimum
+npm run dev
 ```
 
-4. Then, run the Next.js development server via Netlify CLI:
+The app runs fully without a database: the dashboard, Casino Scanner, Play Planner, Strategy
+Lab, Session Simulator and Risk Guard all work against a clearly-labeled synthetic data
+provider (`DEMO DATA` badges throughout). Auth (`/login`, `/register`) and the Prisma-backed
+tables need a real `DATABASE_URL`:
+
+```bash
+# once DATABASE_URL points at a real Postgres instance
+npm run prisma:generate
+npm run prisma:migrate
+```
+
+## Scripts
+
+| Command                 | Purpose                                   |
+| ------------------------ | ------------------------------------------ |
+| `npm run dev`            | Start the dev server                       |
+| `npm run build`          | Production build                           |
+| `npm run typecheck`      | `tsc --noEmit`                              |
+| `npm test`               | Run the Vitest suite (engines/providers/lib) |
+| `npm run prisma:studio`  | Browse the database (once configured)       |
+
+## Project layout
 
 ```
-netlify dev
+app/            Routes (App Router) — thin: fetch via services/providers, render UI
+components/     Design system (ui/), navigation, brand, responsible-gambling copy
+engines/        Pure quant core: statistics, RTP, EV, risk of ruin, Monte Carlo,
+                confidence scoring, the Other Side Strategy Engine, Risk Guard
+providers/      CasinoDataProvider / SportsDataProvider / PublicDataProvider
+                abstraction + the labeled dev/synthetic implementation
+services/       Glue between providers + engines for each feature (planner, scanner, ...)
+types/          Shared domain types
+lib/            Framework-adjacent utilities: auth, currency, i18n, jurisdiction, billing
+prisma/         Full data model (schema.prisma)
+tests/          Vitest suite
 ```
 
-If your browser doesn't navigate to the site automatically, visit [localhost:8888](http://localhost:8888).
+`engines/`, `providers/`, and `services/` contain zero React/Next imports on purpose — this is
+what makes the quant core portable to a future Capacitor mobile shell without a rewrite.
 
-## Resources
-
-- Check out the [Next.js on Netlify docs](https://docs.netlify.com/frameworks/next-js/overview/)
+See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for the full design rationale, what's implemented
+vs. scaffolded, and the responsible-gambling and data-honesty rules enforced throughout.

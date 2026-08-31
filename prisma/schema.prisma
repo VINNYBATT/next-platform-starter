@@ -1,0 +1,502 @@
+// OtherSideBet — data model (MASTER PROMPT §19).
+//
+// Designed for eventual millions/billions of `game_rounds` rows: rounds and
+// signals are the tables expected to grow unbounded, so they're modeled for
+// range-partitioning by `occurredAt`/`createdAt` (see notes) and carry the
+// composite indexes their query patterns need. Everything that is
+// synthetic/dev data is required to carry `isSimulated = true` end to end
+// (§43) so it can never silently mix with production analytics.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ───────────────────────────────────────────────────────────────
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  PRO_ANNUAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  NONE
+}
+
+enum GameCategory {
+  SLOT
+  CRASH
+  LIVE_CASINO
+  ROULETTE
+  BLACKJACK
+  BACCARAT
+  GAME_SHOW
+  OTHER
+}
+
+enum Volatility {
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum RiskProfileType {
+  CONSERVATIVE
+  BALANCED
+  AGGRESSIVE
+}
+
+enum DataQuality {
+  INSUFFICIENT
+  LOW
+  MODERATE
+  HIGH
+}
+
+enum DataSourceKind {
+  LICENSED_API
+  PUBLIC_DATA
+  AGGREGATOR
+  DEV_SYNTHETIC
+}
+
+enum DataSourceStatus {
+  CONNECTED
+  NOT_CONFIGURED
+  ERROR
+}
+
+enum ModelConfidenceLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum SignalStatus {
+  OPEN
+  RESOLVED_WIN
+  RESOLVED_LOSS
+  RESOLVED_NEUTRAL
+  EXPIRED
+}
+
+enum RgEventType {
+  SESSION_LIMIT_SET
+  DEPOSIT_LIMIT_SET
+  STOP_CONDITION_TRIGGERED
+  SELF_EXCLUSION_REQUESTED
+  COOLING_OFF_STARTED
+  NO_PLAY_RECOMMENDED
+}
+
+// ── Core identity & billing ────────────────────────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  displayName   String?
+  role          UserRole @default(USER)
+  jurisdiction  String   @default("BR") // ISO 3166-1 alpha-2
+  locale        String   @default("pt")
+  currency      String   @default("BRL")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subscriptions             Subscription[]
+  riskProfiles               RiskProfile[]
+  userSessions                UserSession[]
+  strategyRuns                 StrategyRun[]
+  simulations                   Simulation[]
+  responsibleGamblingEvents ResponsibleGamblingEvent[]
+  auditLogs                     AuditLog[]
+
+  @@map("users")
+}
+
+model Subscription {
+  id                 String              @id @default(cuid())
+  userId              String
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                 SubscriptionPlan    @default(FREE)
+  status               SubscriptionStatus  @default(NONE)
+  billingProvider      String              @default("not_configured")
+  externalCustomerId   String?
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([userId])
+  @@map("subscriptions")
+}
+
+// ── Operators & providers ─────────────────────────────────────────────
+
+model Operator {
+  id                  String   @id @default(cuid())
+  name                String   @unique
+  country             String
+  website              String
+  supportedDataSources  String[] // free-form keys referencing data_sources
+  casinoCoverage        Boolean  @default(false)
+  sportsCoverage        Boolean  @default(false)
+  status                DataSourceStatus @default(NOT_CONFIGURED)
+  lastSync              DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  games Game[]
+
+  @@map("operators")
+}
+
+model CasinoProvider {
+  id        String   @id @default(cuid())
+  name      String   @unique // e.g. "Pragmatic Play"
+  website   String?
+  status    DataSourceStatus @default(NOT_CONFIGURED)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  games Game[]
+
+  @@map("casino_providers")
+}
+
+// ── Games ────────────────────────────────────────────────────────────
+
+model Game {
+  id                String       @id @default(cuid())
+  gameId            String       @unique // stable external slug, e.g. "sweet-bonanza"
+  gameName          String
+  category          GameCategory
+  casinoProviderId  String?
+  casinoProvider    CasinoProvider? @relation(fields: [casinoProviderId], references: [id])
+  operatorId        String?
+  operator          Operator?    @relation(fields: [operatorId], references: [id])
+
+  theoreticalRtp    Float
+  houseEdge         Float
+  hitFrequency      Float
+  volatility        Volatility
+  maxWin            Float?
+
+  dataSourceId      String?
+  dataSource        DataSource?  @relation(fields: [dataSourceId], references: [id])
+  dataQuality       DataQuality  @default(INSUFFICIENT)
+  isSimulated       Boolean      @default(true)
+
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  versions          GameVersion[]
+  rules             GameRules[]
+  rounds            GameRound[]
+  features          GameFeature[]
+  strategies        Strategy[]
+
+  @@index([category])
+  @@index([casinoProviderId])
+  @@map("games")
+}
+
+model GameVersion {
+  id         String   @id @default(cuid())
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  version    String
+  releasedAt DateTime?
+  changelog  String?
+  createdAt  DateTime @default(now())
+
+  @@index([gameId])
+  @@map("game_versions")
+}
+
+model GameRules {
+  id         String   @id @default(cuid())
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  summary    String
+  paytable   Json?
+  sourceUrl  String?
+  createdAt  DateTime @default(now())
+
+  @@index([gameId])
+  @@map("game_rules")
+}
+
+// `game_rounds` is the highest-growth table in the system. In a real
+// Postgres deployment this should be created as a partitioned table
+// (RANGE on `occurredAt`, e.g. monthly partitions) with the indexes below
+// applied per-partition. Prisma does not manage native partitioning, so
+// partition DDL should be layered on via a raw-SQL migration once real
+// round-level data is connected.
+model GameRound {
+  id          String   @id @default(cuid())
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  occurredAt  DateTime
+  wager       Float
+  payout      Float
+  isSimulated Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([gameId, occurredAt])
+  @@map("game_rounds")
+}
+
+model GameFeature {
+  id          String   @id @default(cuid())
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  name        String // e.g. "Feature Buy A", "Free Spins"
+  description String?
+  createdAt   DateTime @default(now())
+
+  purchases FeaturePurchase[]
+
+  @@index([gameId])
+  @@map("game_features")
+}
+
+model FeaturePurchase {
+  id             String       @id @default(cuid())
+  gameFeatureId  String
+  gameFeature    GameFeature  @relation(fields: [gameFeatureId], references: [id], onDelete: Cascade)
+  cost           Float // multiple of base stake
+  observedRtp    Float?
+  roundsAnalyzed Int          @default(0)
+  isSimulated    Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  @@index([gameFeatureId])
+  @@map("feature_purchases")
+}
+
+// ── Data infrastructure ─────────────────────────────────────────────
+
+model DataSource {
+  id          String          @id @default(cuid())
+  key         String          @unique // e.g. "dev", "pragmatic-official-api"
+  name        String
+  kind        DataSourceKind
+  status      DataSourceStatus @default(NOT_CONFIGURED)
+  lastSync    DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  games     Game[]
+  snapshots DataSnapshot[]
+
+  @@map("data_sources")
+}
+
+model DataSnapshot {
+  id           String     @id @default(cuid())
+  dataSourceId String
+  dataSource   DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+  subject      String // e.g. gameId this snapshot describes
+  payload      Json
+  quality      DataQuality @default(INSUFFICIENT)
+  capturedAt   DateTime    @default(now())
+
+  @@index([dataSourceId, subject, capturedAt])
+  @@map("data_snapshots")
+}
+
+// ── Models / signals / strategies ───────────────────────────────────
+
+model QuantModel {
+  id          String   @id @default(cuid())
+  key         String   @unique // e.g. "rtp-engine", "strategy-engine"
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  versions ModelVersion[]
+
+  @@map("models")
+}
+
+model ModelVersion {
+  id           String     @id @default(cuid())
+  modelId      String
+  model        QuantModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  version      String
+  releasedAt   DateTime   @default(now())
+  changelog    String?
+
+  signals Signal[]
+
+  @@index([modelId])
+  @@map("model_versions")
+}
+
+model Signal {
+  id             String        @id @default(cuid())
+  modelVersionId String
+  modelVersion   ModelVersion  @relation(fields: [modelVersionId], references: [id])
+  gameId         String?
+  operator       String?
+  strategyId     String?
+  strategy       Strategy?     @relation(fields: [strategyId], references: [id])
+
+  sampleSize     Int
+  probability    Float
+  expectedValue  Float
+  confidence     ModelConfidenceLevel
+  dataQuality    DataQuality
+  status         SignalStatus  @default(OPEN)
+
+  createdAt      DateTime      @default(now())
+  resolvedAt     DateTime?
+
+  results SignalResult[]
+
+  @@index([modelVersionId, createdAt])
+  @@index([status])
+  @@map("signals")
+}
+
+// Historical model-tracking record (MASTER PROMPT §35-36). Never deleted on
+// failure — model performance reporting depends on the full, un-curated
+// history.
+model SignalResult {
+  id            String   @id @default(cuid())
+  signalId      String
+  signal        Signal   @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  actualResult  Float?
+  wasAccurate   Boolean?
+  recordedAt    DateTime @default(now())
+
+  @@index([signalId])
+  @@map("signal_results")
+}
+
+model Strategy {
+  id          String           @id @default(cuid())
+  gameId      String?
+  game        Game?            @relation(fields: [gameId], references: [id])
+  label       String
+  description String?
+  riskProfile RiskProfileType
+  createdAt   DateTime         @default(now())
+
+  runs    StrategyRun[]
+  signals Signal[]
+
+  @@map("strategies")
+}
+
+model StrategyRun {
+  id            String    @id @default(cuid())
+  strategyId    String
+  strategy      Strategy  @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id])
+
+  probabilityOfReachingTarget Float
+  probabilityOfExceedingMaxLoss Float
+  expectedValue Float
+  riskOfRuin    Float
+  approvedByRiskGuard Boolean
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+
+  @@index([strategyId])
+  @@index([userId])
+  @@map("strategy_runs")
+}
+
+model Simulation {
+  id                 String   @id @default(cuid())
+  userId             String?
+  user               User?    @relation(fields: [userId], references: [id])
+  startingBankroll   Float
+  target             Float
+  maxLoss            Float
+  simulationsRun     Int
+  targetReachedPct   Float
+  maxLossHitPct      Float
+  averageResult      Float
+  medianResult       Float
+  seed               Int
+  createdAt          DateTime @default(now())
+
+  @@index([userId])
+  @@map("simulations")
+}
+
+model RiskProfile {
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type              RiskProfileType
+  startingBankroll  Float
+  maxSessionLoss    Float
+  maxExposure       Float
+  target            Float
+  sessionDurationMinutes Int?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([userId])
+  @@map("risk_profiles")
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model ResponsibleGamblingEvent {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      RgEventType
+  detail    Json?
+  createdAt DateTime    @default(now())
+
+  @@index([userId, type])
+  @@map("responsible_gambling_events")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
